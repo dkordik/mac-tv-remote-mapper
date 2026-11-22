@@ -8,6 +8,17 @@ const { createCecMediaMapper } = require('./cec-media-mapper');
 const { createCecKeyboardMapper } = require('./cec-keyboard-mapper');
 const { createReceiverStatus, describeAudioStatus } = require('./receiver-status');
 
+// Prefix log lines with a local timestamp so the log shows when things happened.
+for (const method of ['log', 'error']) {
+  const original = console[method].bind(console);
+  console[method] = (...args) => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    original(stamp, ...args);
+  };
+}
+
 const cecClientBin = process.env.CEC_CLIENT_BIN || 'cec-client';
 const retryDelayMs = Number(process.env.CEC_RETRY_MS || 3000);
 const shutdownTimeoutMs = Number(process.env.CEC_SHUTDOWN_TIMEOUT_MS || 2000);
@@ -708,12 +719,20 @@ function startCec() {
     }
   });
 
-  cec.on('stop', () => {
-    if (!cec.ready && !shuttingDown) {
-      scheduleRestart(
-        'CEC stopped before ready. Check adapter/TV CEC settings or serial lock.'
-      );
+  // Restart cec-client whenever it exits unexpectedly, not just before it's ready: e.g.
+  // the USB adapter re-enumerating kills it, and without a restart we silently drop off
+  // the CEC bus (the TV then loses its audio system and reverts to its own speakers).
+  const thisCec = cec;
+  thisCec.on('stop', () => {
+    if (shuttingDown || thisCec !== cec || thisCec.stopHandled) {
+      return;
     }
+    thisCec.stopHandled = true;
+    scheduleRestart(
+      thisCec.ready
+        ? 'cec-client exited unexpectedly.'
+        : 'CEC stopped before ready. Check adapter/TV CEC settings or serial lock.'
+    );
   });
 
   const args = ['-d', cecDebugLevel, '-t', cecDeviceType];
