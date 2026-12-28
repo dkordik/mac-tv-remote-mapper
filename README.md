@@ -76,3 +76,16 @@ Set these in the environment, or put `KEY=value` lines in a git-ignored `.env.lo
 ## Menu bar mode icon
 
 - A macOS menu bar icon is started automatically and shows mouse mode + current movement step (`1` or `8`)
+
+## Start at login
+
+On tvputer an Automator app in `~/Documents` (a login item) opens Terminal and runs
+`cd cec-listener; ./start.sh`, so clone this repo to `~/cec-listener`. On a new Mac:
+
+1. `brew install node libcec cliclick`, then `npm install`. The menu bar icon needs `swift`
+   (Xcode Command Line Tools).
+2. Copy `.env.local` over (not in git; tvputer sets `CEC_AUDIO_SYSTEM=1` and
+   `CEC_RELEASE_ON_SWITCH=1`).
+3. In Terminal on that Mac: `./deploy/install-launchers.sh`
+4. Allow the prompts. Terminal needs Accessibility (mouse and keys) and Automation
+   (System Events, Spotify).
